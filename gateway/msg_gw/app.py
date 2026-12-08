@@ -11,6 +11,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .agent import Agent, People, Person, completion, hud, last_user_text
@@ -20,11 +21,13 @@ from .favorites import FavoritesError, FavoritesStore, favorite_names, resolve_f
 from .shaping import (ContactBook, is_valid_address, is_valid_chat_guid, shape_chat, shape_incoming,
                       shape_message)
 from .stt import AudioError, SpeechService, decode_wav
+from . import widget
 
 log = logging.getLogger("msg_gw")
 CONTACTS_TTL_S = 600
 CHATS_TTL_S = 4.0
 MAX_CHATS = 1000
+WIDGET_CHATS = 9  # Card shows a header + up to 9 conversations
 MAX_UPDATES = 10
 RATE_WINDOW_S = 60.0
 
@@ -200,6 +203,25 @@ def create_app(settings: Settings, bb: BlueBubblesClient, speech: SpeechService 
             raise bb_failure(exc) from exc
         book = await contacts.get()
         return [shape_chat(c, book) for c in all_chats[offset:offset + limit]]
+
+    # ── Even G2 Dashboard Widget (msg_gw/widget.py) ──
+    @app.get("/widget/key", dependencies=auth)
+    async def widget_key() -> dict[str, str]:
+        """Signed-in app fetches the read-only key its Dashboard Widget sends."""
+        return {"key": widget.widget_key(settings.api_token)}
+
+    @app.get("/widget")
+    async def widget_summary(k: str = "") -> Any:
+        """No Authorization header (widgets can't send one): checks the read-only widget key."""
+        if not widget.valid_key(k, settings.api_token):
+            return JSONResponse({"card": "TEXTS\nOpen Bubbles to connect", "recent": "", "status": ""},
+                                status_code=401)
+        try:
+            all_chats = await chat_cache.get()
+        except BlueBubblesError as exc:
+            raise bb_failure(exc) from exc
+        book = await contacts.get()
+        return widget.build_text([shape_chat(c, book) for c in all_chats[:WIDGET_CHATS]])
 
     @app.post("/v1/chat/completions", dependencies=[Depends(require_agent_token)])
     async def even_ai(request: Request) -> dict[str, Any]:

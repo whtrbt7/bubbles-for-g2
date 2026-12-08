@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createGatewayApi, GatewayError } from './api';
+import { createGatewayApi, fetchWidgetKey, GatewayError } from './api';
 
 function fakeFetch(status: number, body: unknown) {
   return vi.fn(async (_url: string, _init?: RequestInit) =>
@@ -43,5 +43,23 @@ describe('createGatewayApi', () => {
     expect(await api.transcribe(new Uint8Array(44))).toBe('on my way');
     expect(f.mock.calls[0][0]).toBe('https://gw.test/stt?lang=en');
     expect((f.mock.calls[0][1]?.headers as Record<string, string>)['Content-Type']).toBe('audio/wav');
+  });
+});
+
+describe('fetchWidgetKey', () => {
+  const ok = (body: unknown, status = 200) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+  it('returns the key from /widget/key with the bearer token', async () => {
+    let seen: { url: string; auth: string } | undefined;
+    const f = (async (url: string, init: RequestInit) => {
+      seen = { url, auth: (init.headers as Record<string, string>).Authorization };
+      return new Response(JSON.stringify({ key: 'k123' }));
+    }) as unknown as typeof fetch;
+    expect(await fetchWidgetKey('https://mac.ts.net:8443/', 'tok', f)).toBe('k123');
+    expect(seen).toEqual({ url: 'https://mac.ts.net:8443/widget/key', auth: 'Bearer tok' });
+  });
+  it('returns null for older gateways, errors, or bad bodies', async () => {
+    expect(await fetchWidgetKey('https://x', 't', ok({ detail: 'Not Found' }, 404))).toBeNull();
+    expect(await fetchWidgetKey('https://x', 't', ok({ nope: 1 }))).toBeNull();
+    expect(await fetchWidgetKey('https://x', 't', (async () => { throw new Error('offline'); }) as unknown as typeof fetch)).toBeNull();
   });
 });

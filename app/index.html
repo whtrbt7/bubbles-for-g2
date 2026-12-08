@@ -46,18 +46,16 @@
       <strong>First time? You need (all free):</strong>
       <ul style="margin:6px 0 8px; padding-left:18px">
         <li>A Mac that stays on, signed in to Messages</li>
-        <li><a href="https://bluebubbles.app/downloads/" style="color:#3ddc84">BlueBubbles Server</a> on the Mac (lets the Mac read and send your texts)</li>
-        <li><a href="https://tailscale.com/download" style="color:#3ddc84">Tailscale</a> on the Mac <em>and</em> this iPhone, same account (private link between them)</li>
+        <li>BlueBubbles Server on the Mac (bluebubbles.app; lets the Mac read and send your texts)</li>
+        <li>Tailscale on the Mac <em>and</em> this iPhone, same account (tailscale.com; private link between them)</li>
       </ul>
-      Full guide: <a href="https://github.com/whtrbt7/bubbles-for-g2" style="color:#3ddc84">github.com/whtrbt7/bubbles-for-g2</a>.
-      Then on the Mac, run:<br />
-      <code style="font-size:12px">curl -fsSL https://raw.githubusercontent.com/whtrbt7/bubbles-for-g2/main/get.sh | bash</code><br />
-      then paste the URL and token it prints below.<br />
+      On the Mac, follow the setup guide at <strong>github.com/whtrbt7/bubbles-for-g2</strong>: it has a one-line installer.
+      Then paste the gateway URL and token the installer prints below.<br />
       Using Claude Code? Tell it: "Install Bubbles for G2 by following AGENT_INSTALL.md from github.com/whtrbt7/bubbles-for-g2".
     </div>
     <form id="settings" autocomplete="off">
       <label for="gw-url">Gateway URL</label>
-      <input id="gw-url" type="url" inputmode="url" spellcheck="false" placeholder="https://your-mac.your-tailnet.ts.net:8443" />
+      <input id="gw-url" type="url" inputmode="url" spellcheck="false" placeholder="paste the gateway URL the installer printed" />
       <label for="gw-token">Gateway token</label>
       <input id="gw-token" type="password" spellcheck="false" />
       <button type="submit">Save &amp; connect</button>

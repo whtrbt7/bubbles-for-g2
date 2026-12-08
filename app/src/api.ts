@@ -81,3 +81,20 @@ export async function checkHealth(baseUrl: string, fetchImpl: typeof fetch = fet
     return 'Cannot reach gateway (is Tailscale on?)';
   }
 }
+
+/**
+ * Read-only key for the Dashboard Widget (widgets can't send an Authorization header).
+ * Returns null if the gateway is older than the widget endpoint or unreachable.
+ */
+export async function fetchWidgetKey(baseUrl: string, token: string, fetchImpl: typeof fetch = fetch): Promise<string | null> {
+  try {
+    const resp = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/widget/key`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!resp.ok) return null;
+    const body = (await resp.json()) as { key?: unknown };
+    return typeof body.key === 'string' && body.key ? body.key : null;
+  } catch {
+    return null;
+  }
+}

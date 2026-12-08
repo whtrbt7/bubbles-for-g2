@@ -1,0 +1,27 @@
+{
+  "layout": "layout.json",
+  "config": {
+    "gw": { "type": "string", "source": { "localStorage": "bubblesg2.url" }, "required": true },
+    "k": { "type": "string", "source": { "localStorage": "bubblesg2.widgetKey" }, "required": true }
+  },
+  "interval": { "seconds": 60 },
+  "data": {
+    "interval": 60,
+    "endpoint": "https://scores.noirgroup.org/api/bubbles-widget",
+    "request": {
+      "method": "GET",
+      "url": "https://scores.noirgroup.org/api/bubbles-widget",
+      "query": { "gw": { "from": "config.gw" }, "k": { "from": "config.k" } }
+    },
+    "responseMap": { "card": "$.card", "recent": "$.recent", "status": "$.status" }
+  },
+  "defaultData": {
+    "config": { "gw": "preview", "k": "preview" },
+    "response": { "card": "TEXTS\nLoading…", "recent": "TEXTS", "status": "" }
+  },
+  "bindings": {
+    "card": { "from": "data.card" },
+    "recent": { "from": "data.recent" },
+    "status": { "from": "data.status" }
+  }
+}

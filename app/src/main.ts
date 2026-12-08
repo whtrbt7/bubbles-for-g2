@@ -1,5 +1,5 @@
 import { waitForEvenAppBridge } from '@evenrealities/even_hub_sdk';
-import { checkHealth, createGatewayApi } from './api';
+import { checkHealth, createGatewayApi, fetchWidgetKey } from './api';
 import { Controller } from './controller';
 import { GlassesDisplay, GlassesMic } from './glasses';
 import { isListSettleEcho, toInput } from './input';
@@ -11,6 +11,8 @@ const DEFAULT_URL = ''; // each user enters their own Mac's gateway URL (printed
 const KEY_URL = 'bubblesg2.url';
 const KEY_TOKEN = 'bubblesg2.token';
 const KEY_MODE = 'bubblesg2.mode'; // 'demo' while the user is trying the demo
+// Read by the Dashboard Widget (public/widget/manifest.json config.gw / config.k).
+const KEY_WIDGET = 'bubblesg2.widgetKey';
 
 async function main(): Promise<void> {
   const bridge = await waitForEvenAppBridge();
@@ -29,12 +31,21 @@ async function main(): Promise<void> {
   const demoStored = (await bridge.getLocalStorage(KEY_MODE)) === 'demo';
   const initialApi = demoStored ? createDemoApi() : apiFor(stored);
 
+  /** Give the Dashboard Widget its read-only key (empty if the gateway predates the widget). */
+  const syncWidgetKey = async (s: PhoneSettings): Promise<void> => {
+    const key = s.url && s.token ? await fetchWidgetKey(s.url, s.token) : null;
+    const ok = await bridge.setLocalStorage(KEY_WIDGET, key ?? '');
+    if (!ok) ui.log('saving widget key failed');
+    else if (!key && s.token) ui.log('Dashboard Widget needs the latest gateway (re-run the installer)');
+  };
+
   const ui = mountPhoneUi(stored, async (next) => {
     await bridge.setLocalStorage(KEY_URL, next.url);
     await bridge.setLocalStorage(KEY_TOKEN, next.token);
     await bridge.setLocalStorage(KEY_MODE, '');
     ui.setDemo(false);
     ui.setStatus(await checkHealth(next.url));
+    void syncWidgetKey(next);
     const api = apiFor(next);
     favorites.setApi(api);
     controller.setApi(api);
@@ -66,6 +77,7 @@ async function main(): Promise<void> {
     startDemo: () => void enterDemo(),
   });
   ui.setDemo(demoStored);
+  if (!demoStored) void syncWidgetKey(stored);
   favorites.setApi(initialApi);
 
   bridge.onEvenHubEvent((event) => {
