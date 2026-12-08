@@ -19,8 +19,8 @@ def test_widget_summary_newest_first_with_unread_marks(client):
     body = client.get(f"/widget?k={widget.widget_key(TOKEN)}").json()
     lines = body["card"].split("\n")
     assert lines[0].startswith("TEXTS · ")
-    assert lines[1].lstrip("* ").startswith("Jordan Lee")       # newest chat first
-    assert "*Mom: hi" in body["card"]                             # unread marked
+    assert lines[1].startswith("*")                                # unread conversations lead
+    assert "Jordan Lee" in body["card"] and "*Mom: hi" in body["card"]   # read ones fill in, unread marked
     assert body["recent"].split("\n")[0] == lines[0]
 
 
@@ -42,12 +42,20 @@ def test_key_changes_with_app_token():
     assert not widget.valid_key("", "a" * 32)
 
 
-def test_long_chat_list_auto_scrolls_each_request():
-    from msg_gw import widget
-    chats = [{"name": f"Person {i}", "lastText": "hi", "unread": False} for i in range(20)]
+def test_unread_lead_and_read_chats_do_not_scroll_in():
+    chats = [{"name": f"Read {i}", "lastText": "hi", "unread": False} for i in range(20)]
+    chats[7] = {"name": "Urgent", "lastText": "call me", "unread": True}
+    a = widget.build_text(chats, 0, tick=0)["card"].split("\n")
+    b = widget.build_text(chats, 0, tick=1)["card"].split("\n")
+    assert a[0] == "TEXTS · 1 unread" and a[1].startswith("*Urgent") and a == b   # unread first, nothing moves
+
+
+def test_big_unread_backlog_scrolls_through_unread_only():
+    chats = [{"name": f"U{i}", "lastText": "hi", "unread": True} for i in range(14)] + [
+        {"name": "Old", "lastText": "x", "unread": False}]
     first = widget.build_text(chats, 0, tick=0)["card"].split("\n")
     second = widget.build_text(chats, 0, tick=1)["card"].split("\n")
-    assert first[0].endswith(" 1/21") and second[0].endswith(" 5/21")
-    assert " Person 0:" in first[1] and " Person 4:" in second[1]
+    assert first[1].startswith("*U0") and second[1].startswith("*U4") and "Old" not in " ".join(first + second)
+    assert first[0].endswith(" 1/15") and second[0].endswith(" 5/15")
     cursor = widget.ScrollCursor()
     assert [cursor.advance() for _ in range(3)] == [0, 1, 2]

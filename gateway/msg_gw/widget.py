@@ -84,8 +84,16 @@ def build_text(chats: list[dict[str, Any]], now: float | None = None, tick: int 
     when = time.strftime("%-I:%M %p", time.localtime(now or time.time()))
     if not chats:
         return {"card": f"{head}\nNo conversations yet", "recent": head, "status": f"Updated {when}"}
-    card_rows, card_mark = _scroll([_line(c, CARD_COLS) for c in chats], CARD_LINES - 1, CARD_STEP, tick)
-    recent_rows, recent_mark = _scroll([_line(c, WIDE_COLS) for c in chats], RECENT_LINES - 1, RECENT_STEP, tick)
+    # One screen: unread conversations first, then the newest read ones to fill. Only an unread backlog
+    # bigger than the screen scrolls (a widget is a static display refreshed every 1-2 min).
+    ranked = [c for c in chats if c.get("unread")] + [c for c in chats if not c.get("unread")]
+
+    def pick(size: int, step: int, cols: int) -> tuple[list[str], str]:
+        pool = [c for c in chats if c.get("unread")]
+        return _scroll([_line(c, cols) for c in (pool if len(pool) > size else ranked[:size])], size, step, tick)
+
+    card_rows, card_mark = pick(CARD_LINES - 1, CARD_STEP, CARD_COLS)
+    recent_rows, recent_mark = pick(RECENT_LINES - 1, RECENT_STEP, WIDE_COLS)
     return {
         "card": _fit([head + card_mark] + card_rows, CARD_LINES),
         "recent": _fit([head + recent_mark] + recent_rows, RECENT_LINES),
