@@ -7,6 +7,8 @@ setup, only unlocks this summary, and changes whenever the app token is rotated.
 import base64
 import hashlib
 import hmac
+import itertools
+import threading
 import time
 import unicodedata
 from typing import Any, Iterable
@@ -15,6 +17,28 @@ MAX_BYTES = 512                    # Even widget limit for refreshed text, per c
 CARD_COLS, WIDE_COLS = 30, 50
 CARD_LINES, RECENT_LINES, STATUS_LINES = 10, 6, 4
 _LABEL = b"bubbles-widget-v1"
+CARD_STEP, RECENT_STEP = 4, 2      # rows the window moves per request (the App polls every >=60s)
+
+
+class ScrollCursor:
+    """One scroll step per widget request, so rows are shown in turn whatever the App's refresh jitter."""
+
+    def __init__(self) -> None:
+        self._counter = itertools.count()
+        self._lock = threading.Lock()
+
+    def advance(self) -> int:
+        with self._lock:
+            return next(self._counter)
+
+
+def _scroll(lines: list[str], size: int, step: int, tick: int) -> tuple[list[str], str]:
+    """Rolling window over a circular list; returns (visible rows, " n/N" marker or "")."""
+    if len(lines) <= size:
+        return lines, ""
+    ring = lines + [""]                              # blank row marks the wrap point
+    start = (tick * step) % len(ring)
+    return [ring[(start + i) % len(ring)] for i in range(size)], f" {start + 1}/{len(ring)}"
 
 
 def widget_key(api_token: str) -> str:
@@ -53,15 +77,17 @@ def _line(chat: dict[str, Any], cols: int) -> str:
     return _clip(f"{mark}{name}: {you}{text}", cols)
 
 
-def build_text(chats: list[dict[str, Any]], now: float | None = None) -> dict[str, str]:
-    """Card + Expanded strings from shaped chats (newest first)."""
+def build_text(chats: list[dict[str, Any]], now: float | None = None, tick: int = 0) -> dict[str, str]:
+    """Card + Expanded strings from shaped chats (newest first); long lists auto-scroll per `tick`."""
     unread = sum(1 for c in chats if c.get("unread"))
     head = f"TEXTS · {unread} unread" if unread else "TEXTS · all read"
     when = time.strftime("%-I:%M %p", time.localtime(now or time.time()))
     if not chats:
         return {"card": f"{head}\nNo conversations yet", "recent": head, "status": f"Updated {when}"}
+    card_rows, card_mark = _scroll([_line(c, CARD_COLS) for c in chats], CARD_LINES - 1, CARD_STEP, tick)
+    recent_rows, recent_mark = _scroll([_line(c, WIDE_COLS) for c in chats], RECENT_LINES - 1, RECENT_STEP, tick)
     return {
-        "card": _fit([head] + [_line(c, CARD_COLS) for c in chats], CARD_LINES),
-        "recent": _fit([head] + [_line(c, WIDE_COLS) for c in chats], RECENT_LINES),
+        "card": _fit([head + card_mark] + card_rows, CARD_LINES),
+        "recent": _fit([head + recent_mark] + recent_rows, RECENT_LINES),
         "status": _fit([f"* = unread · Updated {when}"], STATUS_LINES),
     }

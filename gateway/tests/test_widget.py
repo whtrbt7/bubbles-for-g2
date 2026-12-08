@@ -40,3 +40,14 @@ def test_key_changes_with_app_token():
     assert widget.widget_key("a" * 32) != widget.widget_key("b" * 32)
     assert widget.valid_key(widget.widget_key("a" * 32), "a" * 32)
     assert not widget.valid_key("", "a" * 32)
+
+
+def test_long_chat_list_auto_scrolls_each_request():
+    from msg_gw import widget
+    chats = [{"name": f"Person {i}", "lastText": "hi", "unread": False} for i in range(20)]
+    first = widget.build_text(chats, 0, tick=0)["card"].split("\n")
+    second = widget.build_text(chats, 0, tick=1)["card"].split("\n")
+    assert first[0].endswith(" 1/21") and second[0].endswith(" 5/21")
+    assert " Person 0:" in first[1] and " Person 4:" in second[1]
+    cursor = widget.ScrollCursor()
+    assert [cursor.advance() for _ in range(3)] == [0, 1, 2]

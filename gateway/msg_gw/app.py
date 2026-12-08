@@ -27,7 +27,7 @@ log = logging.getLogger("msg_gw")
 CONTACTS_TTL_S = 600
 CHATS_TTL_S = 4.0
 MAX_CHATS = 1000
-WIDGET_CHATS = 9  # Card shows a header + up to 9 conversations
+WIDGET_CHATS = 30  # conversations the auto-scrolling widget cycles through
 MAX_UPDATES = 10
 RATE_WINDOW_S = 60.0
 
@@ -117,6 +117,7 @@ def create_app(settings: Settings, bb: BlueBubblesClient, speech: SpeechService 
         yield
         await bb.aclose()
 
+    scroll = widget.ScrollCursor()
     app = FastAPI(title="msg-gw", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(
         CORSMiddleware,
@@ -221,7 +222,7 @@ def create_app(settings: Settings, bb: BlueBubblesClient, speech: SpeechService 
         except BlueBubblesError as exc:
             raise bb_failure(exc) from exc
         book = await contacts.get()
-        return widget.build_text([shape_chat(c, book) for c in all_chats[:WIDGET_CHATS]])
+        return widget.build_text([shape_chat(c, book) for c in all_chats[:WIDGET_CHATS]], tick=scroll.advance())
 
     @app.post("/v1/chat/completions", dependencies=[Depends(require_agent_token)])
     async def even_ai(request: Request) -> dict[str, Any]:
